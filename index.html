@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J.A.R.V.I.S. A.I. Interface</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables for Firebase
+        window.initializeApp = initializeApp;
+        window.getAuth = getAuth;
+        window.signInAnonymously = signInAnonymously;
+        window.signInWithCustomToken = signInWithCustomToken;
+        window.getFirestore = getFirestore;
+        window.doc = doc;
+        window.setDoc = setDoc;
+        window.getDoc = getDoc;
+        window.setLogLevel = setLogLevel;
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: #0d0f12;
+            color: #00f0ff;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 1400px;
+            height: 95vh;
+            display: grid;
+            grid-template-areas:
+                "top-left top-center top-right"
+                "center-left main center-right"
+                "bottom-left bottom-center bottom-right";
+            grid-template-columns: 1fr 2fr 1fr;
+            grid-template-rows: 1fr 3fr 1fr;
+            gap: 1rem;
+            padding: 1rem;
+            background: rgba(13, 15, 18, 0.7);
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 20px #00f0ff, inset 0 0 10px #00f0ff;
+            position: relative;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 10px #00f0ff, inset 0 0 5px #00f0ff; }
+            to { box-shadow: 0 0 20px #00f0ff, inset 0 0 10px #00f0ff; }
+        }
+
+        .section {
+            background-color: rgba(0, 240, 255, 0.05);
+            border: 1px solid #00f0ff;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .section-title {
+            color: #00f0ff;
+            font-weight: bold;
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+            text-align: center;
+            text-shadow: 0 0 5px #00f0ff;
+        }
+
+        .content-box {
+            background-color: rgba(0, 240, 255, 0.02);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            border-radius: 0.25rem;
+            padding: 0.5rem;
+            font-size: 0.875rem;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .main-section {
+            grid-area: main;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #jervis-animation-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .animation-circle {
+            position: absolute;
+            border: 2px solid #00f0ff;
+            border-radius: 50%;
+            opacity: 0.3;
+            animation: pulse 4s infinite;
+        }
+        
+        .animation-line {
+            position: absolute;
+            background-color: #00f0ff;
+            opacity: 0.2;
+            transform-origin: center center;
+            animation: rotateLines 10s infinite linear;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.8); opacity: 0.2; }
+            50% { transform: scale(1.1); opacity: 0.5; }
+            100% { transform: scale(0.8); opacity: 0.2; }
+        }
+
+        @keyframes rotateLines {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        #transcript-box {
+            background-color: rgba(0, 240, 255, 0.1);
+            border: 1px solid #00f0ff;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            width: 90%;
+            max-width: 800px;
+            margin-top: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .user-message, .jervis-message {
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+        }
+
+        .user-message {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            text-align: right;
+        }
+
+        .jervis-message {
+            background-color: rgba(0, 240, 255, 0.1);
+            color: #00f0ff;
+            text-align: left;
+        }
+
+        .mic-button {
+            background-color: #00f0ff;
+            color: #0d0f12;
+            border: none;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            cursor: pointer;
+            box-shadow: 0 0 10px #00f0ff;
+            transition: all 0.3s ease;
+        }
+        
+        .mic-button:hover {
+            box-shadow: 0 0 20px #00f0ff, 0 0 40px #00f0ff;
+            transform: scale(1.1);
+        }
+
+        .mic-button.recording {
+            animation: mic-glow 1s infinite alternate;
+        }
+
+        @keyframes mic-glow {
+            from { box-shadow: 0 0 10px #ff0000; }
+            to { box-shadow: 0 0 20px #ff0000, 0 0 40px #ff0000; }
+        }
+
+        .tooltip {
+            position: absolute;
+            background-color: rgba(0, 240, 255, 0.8);
+            color: #0d0f12;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.8rem;
+            bottom: 90px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease;
+        }
+
+        .mic-button:hover + .tooltip {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .container {
+                grid-template-areas:
+                    "top-left top-left top-left"
+                    "main main main"
+                    "bottom-left bottom-left bottom-left";
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 3fr auto;
+                gap: 0.5rem;
+                padding: 0.5rem;
+            }
+            .section {
+                margin-bottom: 0.5rem;
+            }
+            .main-section {
+                padding: 1rem 0;
+            }
+            #transcript-box {
+                width: 100%;
+                margin-top: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- Top Left Section -->
+    <div class="section" style="grid-area: top-left;">
+        <h2 class="section-title">सिस्टम स्थिति</h2>
+        <div class="content-box space-y-2">
+            <div><strong>CPU उपयोगिता:</strong> <span id="cpu-usage">--%</span></div>
+            <div><strong>स्मृति उपयोगिता:</strong> <span id="ram-usage">--/-- जीबी</span></div>
+            <div><strong>संग्रहण क्षमता:</strong> <span id="storage-capacity">--/-- जीबी</span></div>
+            <div><strong>नेटवर्क स्थिति:</strong> <span id="network-status">--</span></div>
+            <div><strong>पावर स्थिति:</strong> <span id="power-status">--</span></div>
+            <div><strong>तापमान:</strong> <span id="temp-status">--°C</span></div>
+        </div>
+    </div>
+
+    <!-- Top Center Section -->
+    <div class="section" style="grid-area: top-center;">
+        <h2 class="section-title">जेमिनी एपीआई</h2>
+        <div class="content-box flex flex-col items-center justify-center text-center">
+            <p id="api-status" class="text-green-500">ऑनलाइन</p>
+            <p class="mt-2 text-gray-400 text-sm">प्रतिक्रिया के लिए तैयार है...</p>
+        </div>
+    </div>
+
+    <!-- Top Right Section -->
+    <div class="section" style="grid-area: top-right;">
+        <h2 class="section-title">लॉग</h2>
+        <div id="log-box" class="content-box">
+            <p class="text-xs text-gray-400">सिस्टम प्रारंभ हो रहा है...</p>
+        </div>
+    </div>
+
+    <!-- Main Section with J.A.R.V.I.S. Animation -->
+    <div class="main-section">
+        <div id="jervis-animation-container" class="relative w-full h-full flex flex-col justify-center items-center">
+            <!-- J.A.R.V.I.S. Core Animation -->
+            <div id="core" class="w-24 h-24 bg-blue-500 rounded-full flex justify-center items-center opacity-70 shadow-lg shadow-blue-500/50 relative z-10">
+                <svg class="w-16 h-16 animate-pulse" fill="#fff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                </svg>
+            </div>
+            
+            <!-- Dynamic circles -->
+            <div class="animation-circle w-32 h-32" style="animation-delay: 0s;"></div>
+            <div class="animation-circle w-48 h-48" style="animation-delay: 1s;"></div>
+            <div class="animation-circle w-64 h-64" style="animation-delay: 2s;"></div>
+
+            <!-- Dynamic lines -->
+            <div class="animation-line w-4 h-48" style="transform: rotate(45deg); animation-duration: 8s;"></div>
+            <div class="animation-line w-4 h-48" style="transform: rotate(135deg); animation-duration: 9s;"></div>
+            <div class="animation-line w-4 h-48" style="transform: rotate(225deg); animation-duration: 10s;"></div>
+            <div class="animation-line w-4 h-48" style="transform: rotate(315deg); animation-duration: 11s;"></div>
+            
+        </div>
+        
+        <div id="transcript-box">
+            <p id="user-display" class="user-message hidden">आप: </p>
+            <p id="jervis-display" class="jervis-message hidden">जेरवेस: </p>
+        </div>
+
+        <button id="mic-button" class="mic-button">
+            <svg id="mic-icon" xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3.53-2.64 6.43-6 6.92V21h-2v-3.08c-3.36-.49-6-3.39-6-6.92H4c0 4.07 3.06 7.44 7 7.93V24h2v-2.07c3.94-.49 7-3.86 7-7.93h-1.7z"/>
+            </svg>
+            <svg id="stop-icon" xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 hidden" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 6h12v12H6z"/>
+            </svg>
+        </button>
+        <div class="tooltip">माइक चालू/बंद करें</div>
+    </div>
+
+    <!-- Bottom Left Section -->
+    <div class="section" style="grid-area: bottom-left;">
+        <h2 class="section-title">सिस्टम लॉग</h2>
+        <div id="log-box" class="content-box">
+            <p class="text-xs text-gray-400">सिस्टम प्रारंभ हो रहा है...</p>
+        </div>
+    </div>
+
+    <!-- Bottom Center Section -->
+    <div class="section" style="grid-area: bottom-center;">
+        <h2 class="section-title">एआई स्थिति</h2>
+        <div class="content-box flex flex-col items-center justify-center">
+            <p id="ai-status" class="text-yellow-400">निष्क्रिय</p>
+            <p id="ai-response-status" class="mt-2 text-gray-400 text-sm hidden">सोच रहा है...</p>
+        </div>
+    </div>
+
+    <!-- Bottom Right Section -->
+    <div class="section" style="grid-area: bottom-right;">
+        <h2 class="section-title">प्रौद्योगिकी</h2>
+        <div class="content-box flex flex-col space-y-2">
+            <p><strong>एपीआई:</strong> जेमिनी</p>
+            <p><strong>भाषा:</strong> JavaScript</p>
+            <p><strong>फ्रेमवर्क:</strong> Tailwind CSS</p>
+            <p><strong>होस्टिंग:</strong> GitHub/Vercel</p>
+            <p><strong>अन्य:</strong> Web Speech API, Howler.js</p>
+            <p><strong>डेटाबेस:</strong> Firestore</p>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    setLogLevel('debug');
+
+    // Sign in anonymously
+    async function initFirebase() {
+        if (typeof __initial_auth_token !== 'undefined') {
+            await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+            await signInAnonymously(auth);
+        }
+        console.log("Firebase initialized and authenticated.");
+        const userId = auth.currentUser?.uid || crypto.randomUUID();
+        document.getElementById('ai-status').innerText = 'Firebase ऑनलाइन';
+    }
+    
+    // Main logic starts after Firebase is initialized
+    initFirebase();
+    
+    const API_KEY = "AIzaSyBMjkmvPX3UpuZ386Nwi8ZzH1dBk7MfxlY";
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+    const TTS_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${API_KEY}`;
+
+    const micButton = document.getElementById('mic-button');
+    const micIcon = document.getElementById('mic-icon');
+    const stopIcon = document.getElementById('stop-icon');
+    const userDisplay = document.getElementById('user-display');
+    const jervisDisplay = document.getElementById('jervis-display');
+    const aiStatus = document.getElementById('ai-status');
+    const aiResponseStatus = document.getElementById('ai-response-status');
+    const logBox = document.getElementById('log-box');
+
+    let isRecording = false;
+    let recognition;
+    let howlerSound = null;
+
+    function updateStatus() {
+        document.getElementById('cpu-usage').innerText = `${(Math.random() * 10 + 5).toFixed(1)}%`;
+        document.getElementById('ram-usage').innerText = `${(Math.random() * 2 + 6).toFixed(1)}/16 जीबी`;
+        document.getElementById('storage-capacity').innerText = `${(Math.random() * 200 + 300).toFixed(1)}/512 जीबी`;
+        document.getElementById('network-status').innerText = Math.random() > 0.5 ? 'ऑनलाइन' : 'ऑफलाइन';
+        document.getElementById('power-status').innerText = Math.random() > 0.5 ? 'एसी' : 'बैटरी';
+        document.getElementById('temp-status').innerText = `${(Math.random() * 5 + 35).toFixed(1)}°C`;
+    }
+
+    setInterval(updateStatus, 3000);
+    updateStatus();
+
+    function logMessage(message, type = 'info') {
+        const logEntry = document.createElement('p');
+        logEntry.classList.add('text-xs');
+        logEntry.innerText = `[${new Date().toLocaleTimeString()}] ${message}`;
+        if (type === 'error') logEntry.classList.add('text-red-500');
+        else if (type === 'success') logEntry.classList.add('text-green-500');
+        else logEntry.classList.add('text-gray-400');
+        
+        if (logBox.firstChild && logBox.firstChild.tagName !== 'P') {
+            logBox.innerHTML = '';
+        }
+        logBox.appendChild(logEntry);
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+    
+    if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+        recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recognition.continuous = false;
+        recognition.lang = 'hi-IN';
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            isRecording = true;
+            micButton.classList.add('recording');
+            micIcon.classList.add('hidden');
+            stopIcon.classList.remove('hidden');
+            aiStatus.innerText = 'सुन रहा है...';
+            aiStatus.classList.remove('text-yellow-400');
+            aiStatus.classList.add('text-green-500');
+            logMessage('माइक चालू किया गया', 'success');
+        };
+
+        recognition.onend = () => {
+            isRecording = false;
+            micButton.classList.remove('recording');
+            micIcon.classList.remove('hidden');
+            stopIcon.classList.add('hidden');
+            aiStatus.innerText = 'निष्क्रिय';
+            aiStatus.classList.remove('text-green-500');
+            aiStatus.classList.add('text-yellow-400');
+            logMessage('माइक बंद किया गया');
+        };
+
+        recognition.onresult = async (event) => {
+            const transcript = event.results[0][0].transcript;
+            logMessage(`आपने कहा: ${transcript}`);
+            userDisplay.innerText = `आप: ${transcript}`;
+            userDisplay.classList.remove('hidden');
+
+            const commands = {
+                "गूगल ओपन करो": () => {
+                    const message = "जी सर, गूगल खोल रहा हूँ।";
+                    jervisDisplay.innerText = `जेरवेस: ${message}`;
+                    jervisDisplay.classList.remove('hidden');
+                    speak(message).then(() => {
+                        window.open("https://www.google.com", "_blank");
+                        logMessage('गूगल खोला गया', 'info');
+                    });
+                },
+                "इंस्टाग्राम ओपन करो": () => {
+                    const message = "जी सर, इंस्टाग्राम खोल रहा हूँ।";
+                    jervisDisplay.innerText = `जेरवेस: ${message}`;
+                    jervisDisplay.classList.remove('hidden');
+                    speak(message).then(() => {
+                        window.open("https://www.instagram.com", "_blank");
+                        logMessage('इंस्टाग्राम खोला गया', 'info');
+                    });
+                }
+            };
+
+            const commandKey = Object.keys(commands).find(key => transcript.toLowerCase().includes(key.toLowerCase()));
+
+            if (commandKey) {
+                commands[commandKey]();
+            } else {
+                callGeminiAPI(transcript);
+            }
+        };
+
+        recognition.onerror = (event) => {
+            console.error('Speech recognition error:', event.error);
+            logMessage(`त्रुटि: ${event.error}`, 'error');
+        };
+
+        micButton.addEventListener('click', () => {
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error('Recognition start error:', e);
+                    logMessage('माइक चालू करने में त्रुटि। कृपया ब्राउज़र अनुमति की जाँच करें।', 'error');
+                }
+            }
+        });
+    } else {
+        logMessage('आपके ब्राउज़र में वेब स्पीच एपीआई समर्थित नहीं है।', 'error');
+        micButton.disabled = true;
+        micButton.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    async function callGeminiAPI(userText) {
+        aiStatus.innerText = 'सोच रहा है...';
+        aiResponseStatus.classList.remove('hidden');
+
+        const systemPrompt = "आप एक एआई सहायक जेरवेस हैं। संक्षेप में और एक लड़के की तरह हिंदी में जवाब दें।";
+        
+        const payload = {
+            contents: [{ parts: [{ text: userText }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: "OBJECT",
+                    properties: {
+                        "text": { "type": "STRING" }
+                    },
+                    "propertyOrdering": ["text"]
+                }
+            }
+        };
+
+        let responseText = "";
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(`एपीआई त्रुटि: ${response.status} - ${JSON.stringify(errorData)}`);
+            }
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                const jsonText = candidate.content.parts[0].text;
+                const parsedJson = JSON.parse(jsonText);
+                responseText = parsedJson.text;
+            } else {
+                responseText = "मुझे आपका जवाब नहीं मिला।";
+            }
+        } catch (error) {
+            console.error("Error calling Gemini API:", error);
+            logMessage(`जेमिनी एपीआई को कॉल करने में त्रुटि: ${error.message}`, 'error');
+            responseText = "क्षमा करें, मैं अभी आपकी मदद नहीं कर सकता।";
+        }
+
+        jervisDisplay.innerText = `जेरवेस: ${responseText}`;
+        jervisDisplay.classList.remove('hidden');
+        aiStatus.innerText = 'निष्क्रिय';
+        aiResponseStatus.classList.add('hidden');
+        logMessage(`जेरवेस का जवाब: ${responseText}`);
+        
+        speak(responseText);
+    }
+    
+    async function speak(textToSpeak) {
+        if (howlerSound) {
+            howlerSound.stop();
+            howlerSound = null;
+        }
+
+        const payload = {
+            contents: [{
+                parts: [{ text: textToSpeak }]
+            }],
+            generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                    voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName: "Rasalgethi" }
+                    }
+                }
+            },
+            model: "gemini-2.5-flash-preview-tts"
+        };
+        
+        try {
+            const response = await fetch(TTS_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`TTS API error: ${response.status}`);
+            }
+
+            const result = await response.json();
+            const part = result?.candidates?.[0]?.content?.parts?.[0];
+            const audioData = part?.inlineData?.data;
+            const mimeType = part?.inlineData?.mimeType;
+
+            if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+                const pcmData = base64ToArrayBuffer(audioData);
+                const pcm16 = new Int16Array(pcmData);
+                const wavBlob = pcmToWav(pcm16, sampleRate);
+                const audioUrl = URL.createObjectURL(wavBlob);
+                
+                howlerSound = new Howl({
+                    src: [audioUrl],
+                    format: ['wav'],
+                    onload: () => {
+                        howlerSound.play();
+                    },
+                    onloaderror: (id, error) => {
+                        console.error('Howler load error:', error);
+                    }
+                });
+            } else {
+                console.error("No audio data in TTS response.");
+            }
+
+        } catch (error) {
+            console.error("Error generating TTS:", error);
+        }
+    }
+    
+    function base64ToArrayBuffer(base64) {
+        const binaryString = atob(base64);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes.buffer;
+    }
+
+    function pcmToWav(pcm16, sampleRate) {
+        const numChannels = 1;
+        const bitsPerSample = 16;
+        const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+
+        const dataLength = pcm16.length * 2;
+        const buffer = new ArrayBuffer(44 + dataLength);
+        const view = new DataView(buffer);
+
+        writeString(view, 0, 'RIFF');
+        view.setUint32(4, 36 + dataLength, true);
+        writeString(view, 8, 'WAVE');
+
+        writeString(view, 12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, byteRate, true);
+        view.setUint16(32, numChannels * (bitsPerSample / 8), true);
+        view.setUint16(34, bitsPerSample, true);
+
+        writeString(view, 36, 'data');
+        view.setUint32(40, dataLength, true);
+
+        let offset = 44;
+        for (let i = 0; i < pcm16.length; i++) {
+            view.setInt16(offset, pcm16[i], true);
+            offset += 2;
+        }
+
+        return new Blob([view], { type: 'audio/wav' });
+    }
+
+    function writeString(view, offset, string) {
+        for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+        }
+    }
+</script>
+
+</body>
+</html>
+
